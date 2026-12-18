@@ -52,6 +52,7 @@ in
     go
     golangci-lint
     graphviz
+    herdr-core
     jujutsu
     pythonEnv
     ruff

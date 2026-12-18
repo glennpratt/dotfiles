@@ -1,0 +1,15 @@
+#!/bin/bash
+# Install the Herdr desktop app (coding-agent terminals) via Homebrew.
+# Not in nixpkgs (its `herdr` is the separate TUI). It updates itself, so it
+# goes in ~/Applications where that needs no admin rights. herdr-core, which
+# it needs, comes from the nix profile (nix/pkgs/herdr-core.nix) and the app
+# finds it in ~/.nix-profile/bin.
+
+{{ if and (eq .chezmoi.os "darwin") (eq .chezmoi.arch "arm64") -}}
+set -euo pipefail
+
+if ! brew list --cask herdr-app &> /dev/null; then
+    echo "Installing Herdr..."
+    brew install --cask --appdir="$HOME/Applications" herdr-app
+fi
+{{ end -}}
