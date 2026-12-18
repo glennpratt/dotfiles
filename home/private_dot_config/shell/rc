@@ -27,12 +27,26 @@ if [ -z "${__SHELL_PATH_SET:-}" ]; then
   export __SHELL_PATH_SET=1
 fi
 
-# Fix SSH agent forwarding for tmux/VS Code via a static symlink
-if [ -n "$SSH_AUTH_SOCK" ] && [ "$SSH_AUTH_SOCK" != "$HOME/.ssh/ssh_auth_sock" ]; then
-    rm -f "$HOME/.ssh/ssh_auth_sock"
-    ln -sf "$SSH_AUTH_SOCK" "$HOME/.ssh/ssh_auth_sock"
+# SSH agent socket. Over SSH, tmux and the VS Code server outlive the
+# connection that forwarded the agent, so shells use a stable symlink that each
+# new connection repoints. Locally the agent socket (launchd -> 1Password)
+# never moves, so SSH_AUTH_SOCK is left alone.
+__agent_link="$HOME/.ssh/ssh_auth_sock"
+if [ -n "${SSH_CONNECTION:-}" ]; then
+  # Repoint only at a live socket, and export the link only if it resolves, so
+  # a dead forward or a deleted link never replaces a working value.
+  if [ -S "${SSH_AUTH_SOCK:-}" ] && [ "$SSH_AUTH_SOCK" != "$__agent_link" ]; then
+    ln -sfn "$SSH_AUTH_SOCK" "$__agent_link"
+  fi
+  [ -S "$__agent_link" ] && export SSH_AUTH_SOCK="$__agent_link"
+elif [ "${SSH_AUTH_SOCK:-}" = "$__agent_link" ] && command -v launchctl >/dev/null 2>&1; then
+  # Local shell that inherited the link (e.g. from a long-running VS Code):
+  # go back to the launchd socket.
+  __agent_sock="$(launchctl getenv SSH_AUTH_SOCK)" && [ -n "$__agent_sock" ] &&
+    export SSH_AUTH_SOCK="$__agent_sock"
+  unset __agent_sock
 fi
-export SSH_AUTH_SOCK="$HOME/.ssh/ssh_auth_sock"
+unset __agent_link
 
 # Shell-aware tool init
 if [ -n "$ZSH_VERSION" ]; then
