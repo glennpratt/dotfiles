@@ -1,0 +1,29 @@
+#!/bin/bash
+# Copy the patched Herdr mods (nix/pkgs/herdr-mods.nix) into the app's folder.
+# Herdr replaces its own mods on every start but leaves differently named ones
+# alone, so these are my-* clones built from upstream plus our patches. They're
+# copied rather than linked: the app wants plain, writable files.
+{{- range concat (glob (joinPath .chezmoi.workingTree "nix/**/*.nix")) (glob (joinPath .chezmoi.workingTree "nix/pkgs/herdr-mods/*")) }}
+# {{ base . }} hash: {{ include . | sha256sum }}
+{{- end }}
+
+{{ if and (eq .chezmoi.os "darwin") (eq .chezmoi.arch "arm64") -}}
+set -euo pipefail
+
+APP_HOME="${HERDR_APP_HOME:-$HOME/.config/herdr-app}"
+mkdir -p "${APP_HOME}/mods" "${APP_HOME}/layouts"
+
+out="$(nix build "{{ .chezmoi.workingTree }}#herdr-mods" --no-link --print-out-paths)"
+
+for dir in "${out}"/mods/*/; do
+    dest="${APP_HOME}/mods/$(basename "${dir}")"
+    rm -rf "${dest}"
+    cp -R "${dir%/}" "${dest}"
+    chmod -R u+w "${dest}"
+done
+for file in "${out}"/layouts/*.json; do
+    cp "${file}" "${APP_HOME}/layouts/$(basename "${file}")"
+    chmod u+w "${APP_HOME}/layouts/$(basename "${file}")"
+done
+echo "Herdr: installed patched mods from ${out}; switch with layout my-main."
+{{ end -}}

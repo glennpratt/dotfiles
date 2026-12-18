@@ -2,6 +2,7 @@
 final: prev: {
   diffx = final.callPackage ./pkgs/diffx.nix { };
   herdr-core = final.callPackage ./pkgs/herdr-core.nix { };
+  herdr-mods = final.callPackage ./pkgs/herdr-mods.nix { };
   sofka = final.callPackage ./pkgs/sofka.nix { };
 
   # Manage the base and overlay chezmoi sources together (see dotfiles.sh).
