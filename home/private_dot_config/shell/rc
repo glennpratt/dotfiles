@@ -29,7 +29,7 @@ fi
 
 # SSH agent socket. Over SSH, tmux and the VS Code server outlive the
 # connection that forwarded the agent, so shells use a stable symlink that each
-# new connection repoints. Locally the agent socket (launchd -> 1Password)
+# new connection repoints. On macOS the agent socket (launchd -> 1Password)
 # never moves, so SSH_AUTH_SOCK is left alone.
 __agent_link="$HOME/.ssh/ssh_auth_sock"
 if [ -n "${SSH_CONNECTION:-}" ]; then
@@ -45,6 +45,12 @@ elif [ "${SSH_AUTH_SOCK:-}" = "$__agent_link" ] && command -v launchctl >/dev/nu
   __agent_sock="$(launchctl getenv SSH_AUTH_SOCK)" && [ -n "$__agent_sock" ] &&
     export SSH_AUTH_SOCK="$__agent_sock"
   unset __agent_sock
+elif [ -S "$__agent_link" ] && ! command -v launchctl >/dev/null 2>&1 &&
+  ! ssh-add -l >/dev/null 2>&1; then
+  # Remote shell started outside SSH (a Herdr core, a detached tmux): its own
+  # agent is missing or has no keys, so borrow the forward from whichever SSH
+  # session last repointed the link. It works only while one is connected.
+  export SSH_AUTH_SOCK="$__agent_link"
 fi
 unset __agent_link
 
