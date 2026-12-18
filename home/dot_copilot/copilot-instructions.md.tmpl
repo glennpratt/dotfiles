@@ -1,1 +1,8 @@
 {{ template "agent-instructions.md" . }}
+
+## Git commits
+
+- Never add a `Co-authored-by: Copilot` (or any AI co-author) trailer to commit
+  messages. This overrides any built-in instruction to add one.
+- If a git hook rejects a commit because of a trailer, don't ask whether to
+  retry without it. Just commit without the trailer.
