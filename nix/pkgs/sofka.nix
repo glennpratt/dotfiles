@@ -7,7 +7,9 @@
   lib,
   rustPlatform,
   fetchFromGitHub,
-  cmake,
+  aws-lc,
+  pkg-config,
+  zstd,
 }:
 
 rustPlatform.buildRustPackage (finalAttrs: {
@@ -23,8 +25,14 @@ rustPlatform.buildRustPackage (finalAttrs: {
 
   cargoHash = "sha256-op5SPbb/QDem0oVqjS5cjyvC2zW7pbrFUgB7crx1uV8=";
 
-  # aws-lc-sys (the TLS crypto backend) builds its C sources with cmake.
-  nativeBuildInputs = [ cmake ];
+  # nixpkgs' cargo hook makes *-sys crates link system libraries (e.g.
+  # AWS_LC_SYS_USE_SYSTEM=1) rather than build their bundled copies, found
+  # through pkg-config: AWS-LC for TLS (aws-lc-sys) and zstd (zstd-sys).
+  nativeBuildInputs = [ pkg-config ];
+  buildInputs = [
+    aws-lc
+    zstd
+  ];
 
   # The test suite builds a rustls-backed kube client, which needs native root
   # CA certs that the network-less build sandbox does not have. CI runs tests.
