@@ -1,12 +1,45 @@
+{{- /*
+  Sync is off unless a registered overlay (.chezmoitemplates/overlay-dirs)
+  provides fragments/atuin/sync.toml: top-level keys only, spelling the sync
+  table as dotted keys (sync.mode = "full") since it lands ahead of the tables
+  below. A machine syncs with one server, so at most one overlay may.
+*/ -}}
+{{- $syncs := list }}
+{{- range includeTemplate "overlay-dirs" . | splitList "\n" | compact }}
+{{-   $syncs = concat $syncs (glob (joinPath . "fragments/atuin/sync.toml")) }}
+{{- end }}
+{{- if gt (len $syncs) 1 }}
+{{-   fail (printf "atuin: more than one overlay sets sync: %s" (join ", " $syncs)) }}
+{{- end -}}
 #invert = true
 update_check = false
 
+{{ if $syncs -}}
+# {{ index $syncs 0 | replace .chezmoi.homeDir "~" }}
+{{ include (index $syncs 0) | trim }}
+{{- else -}}
+# No sync: history and agent threads stay on this machine.
+auto_sync = false
+sync.mode = "off"
+{{- end }}
+
 filter_mode_shell_up_key_binding = "session"
 
-{{ if eq .chezmoi.os "linux" -}}
+# Search through the daemon, which also captures agent threads.
+search_mode = "daemon-fuzzy"
+
 [daemon]
 enabled = true
+{{ if eq .chezmoi.os "linux" -}}
+# atuin.service (systemd) runs the daemon.
 autostart = false
 # Use the default socket path
 # socket_path = "~/.local/share/atuin/atuin.sock"
-{{ end -}}
+{{ else -}}
+# `atuin setup --daemon` installs a launchd agent; autostart covers the gaps.
+autostart = true
+{{ end }}
+# Agent conversations (Claude Code, Codex, Copilot, Antigravity), read from
+# their transcripts by the daemon. See run_once_after_setup-atuin-threads.
+[threads]
+enabled = true

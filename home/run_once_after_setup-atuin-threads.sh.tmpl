@@ -1,0 +1,22 @@
+#!/bin/bash
+# One-time Atuin threads setup: capture coding-agent conversations locally.
+# config.toml (managed by chezmoi) already carries the settings this writes,
+# sync included (so this doesn't touch it); on macOS this also installs and
+# starts the daemon's launchd agent.
+
+set -euo pipefail
+
+if ! command -v atuin &> /dev/null; then
+    echo "Atuin not found in PATH, skipping threads setup"
+    exit 0
+fi
+
+{{ if eq .chezmoi.os "linux" -}}
+# atuin.service (systemd) runs the daemon; see run_once_after_setup-atuin-daemon.
+daemon=
+{{ else -}}
+daemon=--daemon
+{{- end }}
+
+atuin setup --only --threads $daemon \
+    --agents claude-code,copilot,codex,antigravity
